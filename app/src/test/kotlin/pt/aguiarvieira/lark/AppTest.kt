@@ -1,0 +1,214 @@
+package pt.aguiarvieira.lark
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.Credentials
+import okio.Buffer
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import pt.aguiarvieira.lark.data.AppContainer
+import pt.aguiarvieira.lark.data.api.Author
+import pt.aguiarvieira.lark.ui.LarkApp
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Runs the whole app against a fake instance, and takes pictures of it in build/screenshots. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w400dp-h860dp-420dpi")
+class AppTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val server = MockWebServer()
+    private val requests = CopyOnWriteArrayList<String>()
+    private var password: String? = null
+    private var link by mutableStateOf<String?>(null)
+    private lateinit var container: AppContainer
+
+    @Before
+    fun setUp() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = respond(request)
+        }
+        server.start()
+        // the loading indicators never stop moving, so time passes only when told to
+        compose.mainClock.autoAdvance = false
+        container = AppContainer(ApplicationProvider.getApplicationContext())
+    }
+
+    @After
+    fun tearDown() = server.close()
+
+    private fun respond(request: RecordedRequest): MockResponse {
+        val path = request.url.encodedPath
+        requests += path
+        if (password != null && request.headers["Authorization"] != password) {
+            return MockResponse.Builder().code(401).addHeader("WWW-Authenticate", "Basic realm=\"Private\"").build()
+        }
+        val body = when {
+            path.startsWith("/pic/") -> return MockResponse.Builder().body(Buffer().write(picture(path))).build()
+            path.startsWith("/t.co/") ->
+                return MockResponse.Builder().code(303).addHeader("Location", "https://x.com/space").build()
+            path == "/api/v1/timeline" || path.endsWith("/tweets") -> Fixtures.timeline
+            path.startsWith("/api/v1/tweets/") -> Fixtures.conversation
+            path == "/api/v1/users/space" -> Fixtures.user
+            else -> """{"error":{"code":"tweet_not_found","message":""}}"""
+        }
+        return MockResponse.Builder().code(if ("error" in body.take(10)) 404 else 200).body(body).build()
+    }
+
+    private fun picture(name: String): ByteArray {
+        val bitmap = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.HSVToColor(floatArrayOf((name.hashCode() and 0xFFFF) % 360f, 0.45f, 0.8f)))
+        val stream = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+        return stream.toByteArray()
+    }
+
+    private fun launch(follow: Boolean = true) {
+        runBlocking {
+            container.settingsStore.update { it.copy(instance = server.url("/").toString(), dynamicColor = false) }
+            if (follow) container.libraryStore.toggleFollow(Author("1", "space", "Space"))
+        }
+        compose.setContent { LarkApp(container, link, onLinkHandled = { link = null }) }
+    }
+
+    private fun settle(frames: Int = 40) = repeat(frames) {
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.mainClock.advanceTimeBy(32)
+        Thread.sleep(5)
+    }
+
+    private fun waitFor(description: String, condition: SemanticsNodeInteractionsProvider.() -> Boolean) {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (!compose.condition()) {
+            check(System.currentTimeMillis() < deadline) { "$description never appeared, requested: $requests" }
+            settle(4)
+        }
+        settle()
+    }
+
+    private fun waitForText(text: String) = waitFor(text) {
+        onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun click(text: String) {
+        compose.onAllNodesWithText(text).onFirst().performClick()
+        settle()
+    }
+
+    private fun screenshot(name: String) {
+        val file = File("build/screenshots/$name.png").apply { parentFile?.mkdirs() }
+        val image = compose.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
+        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun `home, a tweet and its author`() {
+        launch()
+        waitForText("Hello @someone!")
+        screenshot("home")
+
+        compose.onAllNodes(hasText("Hello @someone!", substring = true)).onFirst().performClick()
+        waitForText("Most liked")
+        waitForText("A reply")
+        screenshot("tweet")
+
+        compose.onAllNodes(hasContentDescription("Space")).onFirst().performClick()
+        waitForText("Exploring the universe")
+        screenshot("profile")
+    }
+
+    @Test
+    fun `tabs can be switched back and forth`() {
+        launch(follow = false)
+        waitForText("Your feed starts here")
+        screenshot("home-empty")
+        click("Library")
+        waitForText("You aren't following anyone yet")
+        click("Settings")
+        waitForText("Open Twitter links in Lark")
+        screenshot("settings")
+        click("Search")
+        waitForText("Search for tweets, people and lists")
+        click("Home")
+        waitForText("Your feed starts here")
+        click("Settings")
+        waitForText("Open Twitter links in Lark")
+        click("Home")
+        waitForText("Your feed starts here")
+    }
+
+    @Test
+    fun `links open their screen`() {
+        launch(follow = false)
+        waitForText("Your feed starts here")
+
+        link = "https://x.com/space/status/2136484613333627248?s=46"
+        waitForText("Most liked")
+
+        // short links lead somewhere else
+        link = "https://t.co/abc"
+        waitForText("Exploring the universe")
+
+        link = "https://x.com/settings/account"
+        waitForText("Lark can't show this page")
+
+        link = "https://x.com/search?q=nim&f=live"
+        waitForText("People")
+        waitFor("search request") { "/api/v1/search/tweets" in requests }
+    }
+
+    @Test
+    fun `a protected instance asks for a login`() {
+        password = Credentials.basic("ana", "secret")
+        launch()
+        waitForText("This instance is protected")
+        compose.onNodeWithText("Username").performTextInput("ana")
+        compose.onNodeWithText("Password").performTextInput("secret")
+        settle(10)
+        password = null
+        compose.onAllNodesWithText("Sign in").onFirst().performClick()
+        waitForText("Hello @someone!")
+    }
+
+    @Test
+    @Config(qualifiers = "w900dp-h600dp-night-320dpi")
+    fun `large dark screens`() {
+        launch()
+        waitForText("Hello @someone!")
+        screenshot("home-large-dark")
+    }
+}

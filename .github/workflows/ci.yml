@@ -10,9 +10,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  # every push gets a release, so only pull request runs may be superseded
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Every push gets a release, so only pull request runs may be superseded. Runs
+  # that share a group are, even with cancel-in-progress off, if they're queued.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   checks:
@@ -34,6 +35,13 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew ${{ matrix.tasks }} --stacktrace
+      - name: Upload screenshots
+        if: matrix.name == 'Tests' && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: app/build/screenshots/
+          retention-days: 14
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@v7

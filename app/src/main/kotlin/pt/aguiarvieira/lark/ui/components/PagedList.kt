@@ -92,7 +92,8 @@ fun <T : Any> PagedList(
                 error != null && state.failed == PageLoad.APPEND ->
                     message("more-error") { ErrorState(error, paginator::retry, it) }
                 error == null && state.hasMore -> item("more") {
-                    LaunchedEffect(state.items.size) { paginator.loadMore() }
+                    // also when a refresh ends, which might not change the number of items
+                    LaunchedEffect(state.items.size, state.load) { paginator.loadMore() }
                     LoadingState()
                 }
             }
