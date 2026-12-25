@@ -71,6 +71,12 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            // required by Robolectric, see https://robolectric.org/getting-started/
+            val packages = listOf("lang", "util", "io", "net", "security", "text").map { "java.base/java.$it" } +
+                listOf("java.base/jdk.internal.access", "java.desktop/java.awt.font")
+            test.jvmArgs(packages.map { "--add-opens=$it=ALL-UNNAMED" })
+        }
     }
 
     lint {

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,7 +31,9 @@ import pt.aguiarvieira.lark.links.Route
 import pt.aguiarvieira.lark.ui.Bookmarks
 import pt.aguiarvieira.lark.ui.LocalBookmarks
 import pt.aguiarvieira.lark.ui.LocalNavigator
+import pt.aguiarvieira.lark.ui.LocalSession
 import pt.aguiarvieira.lark.ui.Navigator
+import pt.aguiarvieira.lark.ui.Session
 import pt.aguiarvieira.lark.ui.components.AuthDialog
 import pt.aguiarvieira.lark.ui.components.ConnectedButtons
 import pt.aguiarvieira.lark.ui.components.TweetCard
@@ -61,6 +64,8 @@ class UiTest {
             LarkTheme(ThemeMode.LIGHT, dynamicColor = false) {
                 CompositionLocalProvider(
                     LocalNavigator provides navigator,
+                    // nowhere, so that no pictures are loaded
+                    LocalSession provides Session("http://localhost:1/".toHttpUrl()),
                     LocalBookmarks provides Bookmarks(Library()) { bookmarked += it },
                 ) {
                     TweetCard(tweet, segmentShape(0, 1))

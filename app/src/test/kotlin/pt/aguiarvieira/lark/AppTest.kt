@@ -1,6 +1,7 @@
 package pt.aguiarvieira.lark
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -60,8 +61,8 @@ class AppTest {
 
     @Before
     fun setUp() {
-        // the native graphics of Robolectric crash if the server's thread is the first to use them
         pictures = List(6) { picture(hue = it * 60f) }
+        warmUpNativeGraphics()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = respond(request)
         }
@@ -71,6 +72,17 @@ class AppTest {
         container = AppContainer(ApplicationProvider.getApplicationContext())
     }
 
+    /**
+     * Robolectric's native code aborts the process ("Class not found: java/nio/FloatBuffer")
+     * if a background thread is the first to decode a file, like those of the image loader.
+     */
+    private fun warmUpNativeGraphics() {
+        val file = File.createTempFile("picture", ".png")
+        file.writeBytes(pictures.first())
+        checkNotNull(file.inputStream().use { BitmapFactory.decodeFileDescriptor(it.fd) })
+        file.delete()
+    }
+
     @After
     fun tearDown() = server.close()
 
@@ -78,10 +90,16 @@ class AppTest {
         val path = request.url.encodedPath
         requests += path
         if (password != null && request.headers["Authorization"] != password) {
-            return MockResponse.Builder().code(401).addHeader("WWW-Authenticate", "Basic realm=\"Private\"").build()
+            return MockResponse.Builder()
+                .code(401)
+                .addHeader("WWW-Authenticate", "Basic realm=\"Private\"")
+                .build()
         }
         val body = when {
-            path.startsWith("/pic/") -> return MockResponse.Builder().body(Buffer().write(pictures[(path.hashCode() and 0xFFFF) % pictures.size])).build()
+            path.startsWith("/pic/") -> {
+                val picture = pictures[(path.hashCode() and 0xFFFF) % pictures.size]
+                return MockResponse.Builder().body(Buffer().write(picture)).build()
+            }
             path.startsWith("/t.co/") ->
                 return MockResponse.Builder().code(303).addHeader("Location", "https://x.com/space").build()
             path == "/api/v1/timeline" || path.endsWith("/tweets") -> Fixtures.timeline
