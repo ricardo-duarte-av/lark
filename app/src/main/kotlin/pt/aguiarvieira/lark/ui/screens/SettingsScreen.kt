@@ -68,6 +68,7 @@ import pt.aguiarvieira.lark.ui.components.ErrorText
 import pt.aguiarvieira.lark.ui.components.LarkScaffold
 import pt.aguiarvieira.lark.ui.components.errorText
 import pt.aguiarvieira.lark.ui.components.withMargins
+import pt.aguiarvieira.lark.ui.theme.groupColors
 import pt.aguiarvieira.lark.data.store.Settings as LarkSettings
 
 private const val SourceUrl = "https://github.com/ricardo-duarte-av/lark"
@@ -244,6 +245,7 @@ private fun AppearanceItems(settings: LarkSettings, update: ((LarkSettings) -> L
     val count = if (hasDynamicColor) 2 else 1
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(0, count),
+        colors = groupColors(),
         supportingContent = {
             ConnectedButtons(
                 ThemeMode.entries,
@@ -302,11 +304,19 @@ private fun Item(
     val leading = @Composable { Icon(icon, contentDescription = null) }
     val supporting = @Composable { Text(text) }
     if (onClick == null) {
-        SegmentedListItem(shapes = shapes, leadingContent = leading, supportingContent = supporting) { Text(title) }
+        SegmentedListItem(
+            shapes = shapes,
+            colors = groupColors(),
+            leadingContent = leading,
+            supportingContent = supporting,
+        ) {
+            Text(title)
+        }
     } else {
         SegmentedListItem(
             onClick = onClick,
             shapes = shapes,
+            colors = groupColors(),
             leadingContent = leading,
             supportingContent = supporting,
         ) {
@@ -329,6 +339,7 @@ private fun SwitchItem(
         checked = checked,
         onCheckedChange = onChange,
         shapes = ListItemDefaults.segmentedShapes(index, count),
+        colors = groupColors(),
         leadingContent = { Icon(icon, contentDescription = null) },
         // the whole item is the switch
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },

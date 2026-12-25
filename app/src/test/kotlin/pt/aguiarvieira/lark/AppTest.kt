@@ -17,16 +17,18 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.Credentials
+import okhttp3.HttpUrl
 import okio.Buffer
 import org.junit.After
 import org.junit.Before
@@ -39,10 +41,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import pt.aguiarvieira.lark.data.AppContainer
 import pt.aguiarvieira.lark.data.api.Author
+import pt.aguiarvieira.lark.data.api.CredentialStore
 import pt.aguiarvieira.lark.ui.LarkApp
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import pt.aguiarvieira.lark.data.api.Credentials as LarkCredentials
 
 /** Runs the whole app against a fake instance, and takes pictures of it in build/screenshots. */
 @RunWith(RobolectricTestRunner::class)
@@ -59,6 +64,7 @@ class AppTest {
     private lateinit var container: AppContainer
     private lateinit var pictures: List<ByteArray>
 
+    @OptIn(DelicateCoilApi::class)
     @Before
     fun setUp() {
         pictures = List(6) { picture(hue = it * 60f) }
@@ -69,7 +75,9 @@ class AppTest {
         server.start()
         // the loading indicators never stop moving, so time passes only when told to
         compose.mainClock.autoAdvance = false
-        container = AppContainer(ApplicationProvider.getApplicationContext())
+        container = AppContainer(ApplicationProvider.getApplicationContext(), MemoryCredentialStore())
+        // the default one belongs to the container of the application
+        SingletonImageLoader.setUnsafe(container.imageLoader())
     }
 
     /**
@@ -151,8 +159,10 @@ class AppTest {
     }
 
     private fun screenshot(name: String) {
+        // pictures take a moment to load and fade in
+        settle(100)
         val file = File("build/screenshots/$name.png").apply { parentFile?.mkdirs() }
-        val image = compose.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
+        val image = compose.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap()
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -217,12 +227,12 @@ class AppTest {
         password = Credentials.basic("ana", "secret")
         launch()
         waitForText("This instance is protected")
-        compose.onNodeWithText("Username").performTextInput("ana")
-        compose.onNodeWithText("Password").performTextInput("secret")
-        settle(10)
-        password = null
-        compose.onAllNodesWithText("Sign in").onFirst().performClick()
+        screenshot("login")
+        // typing is up to UiTest, the dialog never gets idle here as time doesn't pass by itself
+        val challenge = checkNotNull(container.authGate.challenge.value)
+        container.authGate.submit(challenge, LarkCredentials("ana", "secret"))
         waitForText("Hello @someone!")
+        waitFor("pictures") { requests.any { it.startsWith("/pic/") } }
     }
 
     @Test
@@ -231,5 +241,16 @@ class AppTest {
         launch()
         waitForText("Hello @someone!")
         screenshot("home-large-dark")
+    }
+}
+
+/** The real one needs the keystore of a device. */
+private class MemoryCredentialStore : CredentialStore {
+    private val credentials = ConcurrentHashMap<HttpUrl, LarkCredentials>()
+
+    override fun get(instance: HttpUrl) = credentials[instance]
+
+    override fun set(instance: HttpUrl, credentials: LarkCredentials?) {
+        if (credentials == null) this.credentials.remove(instance) else this.credentials[instance] = credentials
     }
 }

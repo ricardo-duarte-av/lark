@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +84,12 @@ fun TweetCard(tweet: Tweet, shape: Shape, modifier: Modifier = Modifier, focused
     val navigator = LocalNavigator.current
     val color = MaterialTheme.colorScheme.run { if (focused) surfaceContainerHigh else surfaceContainerLow }
     val content = @Composable {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+        // the buttons at the end have a margin of their own
+        val endsInButtons = tweet.available && (focused || !tweet.hasThread)
+        Column(
+            Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = if (endsInButtons) 4.dp else 16.dp),
+            Arrangement.spacedBy(10.dp),
+        ) {
             if (tweet.available) TweetContent(tweet, focused) else UnavailableTweet(tweet)
         }
     }
@@ -217,8 +224,9 @@ private fun TweetActions(tweet: Tweet) {
     val context = LocalContext.current
     val bookmarks = LocalBookmarks.current
     val bookmarked = tweet in bookmarks
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        StatsRow(tweet.stats, Modifier.weight(1f))
+    // lines up the last icon, rather than its button, with the content above
+    Row(Modifier.offset(x = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        StatsRow(tweet.stats, Modifier.weight(1f).offset(x = (-12).dp))
         IconToggleButton(
             checked = bookmarked,
             onCheckedChange = { bookmarks.toggle(tweet) },
@@ -227,9 +235,17 @@ private fun TweetActions(tweet: Tweet) {
             Icon(
                 if (bookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                 contentDescription = stringResource(R.string.bookmark),
+                modifier = Modifier.size(20.dp),
             )
         }
-        ActionButton(Icons.Rounded.Share, stringResource(R.string.share), { context.shareText(tweet.url) })
+        IconButton(onClick = { context.shareText(tweet.url) }, shapes = IconButtonDefaults.shapes()) {
+            Icon(
+                Icons.Rounded.Share,
+                contentDescription = stringResource(R.string.share),
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

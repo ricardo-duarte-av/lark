@@ -34,6 +34,7 @@ import pt.aguiarvieira.lark.data.api.media
 import pt.aguiarvieira.lark.links.Route
 import pt.aguiarvieira.lark.ui.LocalNavigator
 import pt.aguiarvieira.lark.ui.LocalSession
+import pt.aguiarvieira.lark.ui.theme.groupColors
 
 @Composable
 fun Avatar(
@@ -101,6 +102,7 @@ fun UserItem(
     SegmentedListItem(
         onClick = { navigator.open(Route.Profile(user.username)) },
         shapes = ListItemDefaults.segmentedShapes(index, count),
+        colors = groupColors(),
         modifier = modifier,
         leadingContent = { Avatar(user) },
         trailingContent = trailing,

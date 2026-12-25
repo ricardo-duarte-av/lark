@@ -65,6 +65,7 @@ import pt.aguiarvieira.lark.ui.components.ThreadCard
 import pt.aguiarvieira.lark.ui.components.UserItem
 import pt.aguiarvieira.lark.ui.components.withMargins
 import pt.aguiarvieira.lark.ui.rememberFeed
+import pt.aguiarvieira.lark.ui.theme.groupColors
 
 @Composable
 fun SearchScreen(route: Route.Search) {
@@ -219,6 +220,7 @@ private fun Suggestions(text: String, padding: PaddingValues, onSearch: (String)
             SegmentedListItem(
                 onClick = suggestion.onClick,
                 shapes = ListItemDefaults.segmentedShapes(index, suggestions.size),
+                colors = groupColors(),
                 leadingContent = { Icon(suggestion.icon, contentDescription = null) },
                 trailingContent = suggestion.onRemove?.let { remove -> removeButton(remove) },
             ) {

@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
+import coil3.ImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +20,7 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import pt.aguiarvieira.lark.data.api.AuthGate
 import pt.aguiarvieira.lark.data.api.AuthInterceptor
+import pt.aguiarvieira.lark.data.api.CredentialStore
 import pt.aguiarvieira.lark.data.api.InstanceUrl
 import pt.aguiarvieira.lark.data.api.LarkApi
 import pt.aguiarvieira.lark.data.store.EncryptedCredentialStore
@@ -28,7 +32,10 @@ import pt.aguiarvieira.lark.data.store.SettingsStore
 import java.util.concurrent.TimeUnit
 
 /** The objects that live as long as the app. */
-class AppContainer(private val context: Context) {
+class AppContainer(
+    private val context: Context,
+    credentials: CredentialStore = EncryptedCredentialStore(context),
+) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val settingsStore = SettingsStore(dataStore("settings.json", Settings(), Settings.serializer()))
@@ -38,7 +45,7 @@ class AppContainer(private val context: Context) {
     val settings: StateFlow<Settings?> = settingsStore.settings.stateIn(scope, SharingStarted.Eagerly, null)
     val library: StateFlow<Library?> = libraryStore.library.stateIn(scope, SharingStarted.Eagerly, null)
 
-    val authGate = AuthGate(EncryptedCredentialStore(context))
+    val authGate = AuthGate(credentials)
 
     val httpClient: OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(AuthInterceptor(::currentInstance, authGate))
@@ -47,6 +54,12 @@ class AppContainer(private val context: Context) {
         .build()
 
     val api = LarkApi(httpClient) { settings.filterNotNull().first().instanceUrl }
+
+    fun imageLoader(): ImageLoader = ImageLoader.Builder(context)
+        // shares the login of the instance with the API
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { httpClient })) }
+        .crossfade(true)
+        .build()
 
     fun currentInstance(): HttpUrl = settings.value?.instanceUrl ?: InstanceUrl.default
 

@@ -95,8 +95,8 @@ fun ProfileScreen(route: Route.Profile) {
     var showAbout by rememberSaveable { mutableStateOf(false) }
 
     LarkScaffold(
-        title = user?.name ?: "@${route.username}",
-        subtitle = user?.let { "@${it.username}" },
+        // the name is right below, in the header
+        title = "@${user?.username ?: route.username}",
         actions = {
             if (user != null) {
                 ActionButton(Icons.Rounded.Info, stringResource(R.string.about_account), { showAbout = true })
@@ -189,7 +189,8 @@ private fun ProfileHeader(user: User) {
                     Fact(Icons.Rounded.CalendarMonth, stringResource(R.string.joined, formatDate(it)))
                 }
             }
-            Row {
+            // lines up the text of the buttons with the rest
+            Row(Modifier.offset(x = (-12).dp)) {
                 TextButton(onClick = { navigator.open(Route.Users(UsersKind.FOLLOWING, user.username)) }) {
                     Text(stringResource(R.string.following_count, formatCount(user.stats.following)))
                 }

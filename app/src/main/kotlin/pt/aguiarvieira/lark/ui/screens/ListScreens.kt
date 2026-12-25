@@ -47,6 +47,7 @@ import pt.aguiarvieira.lark.ui.components.UserItem
 import pt.aguiarvieira.lark.ui.components.formatCount
 import pt.aguiarvieira.lark.ui.rememberFeed
 import pt.aguiarvieira.lark.ui.rememberItem
+import pt.aguiarvieira.lark.ui.theme.groupColors
 import pt.aguiarvieira.lark.ui.valueOrNull
 
 @Composable
@@ -55,6 +56,7 @@ fun ListItem(list: TwitterList, index: Int, count: Int, modifier: Modifier = Mod
     SegmentedListItem(
         onClick = { navigator.open(Route.TwitterList(list.id)) },
         shapes = ListItemDefaults.segmentedShapes(index, count),
+        colors = groupColors(),
         modifier = modifier,
         leadingContent = { Icon(Icons.AutoMirrored.Rounded.ViewList, contentDescription = null) },
         supportingContent = {

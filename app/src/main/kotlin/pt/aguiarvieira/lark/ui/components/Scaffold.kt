@@ -1,9 +1,11 @@
 package pt.aguiarvieira.lark.ui.components
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
@@ -15,6 +17,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -39,13 +43,30 @@ fun LarkScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    BoxWithConstraints(modifier) {
+        CompositionLocalProvider(LocalPaneWidth provides maxWidth) {
+            ScaffoldContent(title, subtitle, topLevel, actions, content)
+        }
+    }
+}
+
+@Composable
+private fun ScaffoldContent(
+    title: String,
+    subtitle: String?,
+    topLevel: Boolean,
+    actions: @Composable RowScope.() -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val titleText = @Composable { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    // starts where the content does on large screens
+    val inset = Modifier.padding(start = contentMargin() - MinMargin)
+    val titleText = @Composable { Text(title, inset, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     val subtitleText: (@Composable () -> Unit)? =
-        subtitle?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+        subtitle?.let { { Text(it, inset, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
 
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             if (topLevel) {
                 LargeFlexibleTopAppBar(
@@ -82,19 +103,24 @@ fun ActionButton(icon: ImageVector, description: String, onClick: () -> Unit, mo
 }
 
 private val MaxContentWidth = 640.dp
+private val MinMargin = 12.dp
 private val WideBreakpoint = 600.dp
 
-@Composable
-private fun windowWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+/** The width of a screen, without the navigation next to it. */
+private val LocalPaneWidth = compositionLocalOf { 0.dp }
 
 @Composable
-fun isWideWindow(): Boolean = windowWidth() >= WideBreakpoint
+fun isWideWindow(): Boolean =
+    with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WideBreakpoint
+
+@Composable
+private fun contentMargin(): Dp = ((LocalPaneWidth.current - MaxContentWidth) / 2).coerceAtLeast(MinMargin)
 
 /** Adds the margins of a list, which keep lines readable on large screens. */
 @Composable
 fun PaddingValues.withMargins(): PaddingValues {
     val direction = LocalLayoutDirection.current
-    val margin = ((windowWidth() - MaxContentWidth) / 2).coerceAtLeast(12.dp)
+    val margin = contentMargin()
     return PaddingValues(
         start = calculateStartPadding(direction) + margin,
         end = calculateEndPadding(direction) + margin,
