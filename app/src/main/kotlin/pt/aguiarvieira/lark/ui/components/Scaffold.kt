@@ -12,9 +12,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.lark.R
 import pt.aguiarvieira.lark.ui.LocalNavigator
 
-/** @param topLevel whether it's one of the tabs, which have a larger title and no way back */
+/** @param topLevel whether it's one of the tabs, which have a large title that shrinks, and no way back */
 @Composable
 fun LarkScaffold(
     title: String,
@@ -58,27 +58,32 @@ private fun ScaffoldContent(
     actions: @Composable RowScope.() -> Unit,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    // starts where the content does on large screens
-    val inset = Modifier.padding(start = contentMargin() - MinMargin)
-    val titleText = @Composable { Text(title, inset, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-    val subtitleText: (@Composable () -> Unit)? =
-        subtitle?.let { { Text(it, inset, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+    val scrollBehavior =
+        if (topLevel) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             if (topLevel) {
+                // starts where the content does on large screens
+                val inset = Modifier.padding(start = contentMargin() - MinMargin)
                 LargeFlexibleTopAppBar(
-                    title = titleText,
-                    subtitle = subtitleText,
+                    title = { BarText(title, inset) },
+                    subtitle = subtitle?.let { { BarText(it, inset) } },
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                )
+            } else if (subtitle == null) {
+                TopAppBar(
+                    title = { BarText(title) },
+                    navigationIcon = { BackButton() },
                     actions = actions,
                     scrollBehavior = scrollBehavior,
                 )
             } else {
-                MediumFlexibleTopAppBar(
-                    title = titleText,
-                    subtitle = subtitleText,
+                TopAppBar(
+                    title = { BarText(title) },
+                    subtitle = { BarText(subtitle) },
                     navigationIcon = { BackButton() },
                     actions = actions,
                     scrollBehavior = scrollBehavior,
@@ -87,6 +92,11 @@ private fun ScaffoldContent(
         },
         content = content,
     )
+}
+
+@Composable
+private fun BarText(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
