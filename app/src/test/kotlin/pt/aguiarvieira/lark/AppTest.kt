@@ -17,7 +17,6 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import coil3.SingletonImageLoader
@@ -158,12 +157,14 @@ class AppTest {
         settle()
     }
 
+    private fun capture() = compose.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
+
     private fun screenshot(name: String) {
-        // pictures take a moment to load and fade in
+        // pictures start to fade in once they are drawn, which only happens here
+        capture()
         settle(100)
         val file = File("build/screenshots/$name.png").apply { parentFile?.mkdirs() }
-        val image = compose.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap()
-        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        file.outputStream().use { capture().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test
@@ -227,7 +228,6 @@ class AppTest {
         password = Credentials.basic("ana", "secret")
         launch()
         waitForText("This instance is protected")
-        screenshot("login")
         // typing is up to UiTest, the dialog never gets idle here as time doesn't pass by itself
         val challenge = checkNotNull(container.authGate.challenge.value)
         container.authGate.submit(challenge, LarkCredentials("ana", "secret"))
