@@ -2,6 +2,7 @@ package pt.aguiarvieira.lark.data.api
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
 
 // These mirror nitter's /api/v1 responses. Fields the server may leave out or
 // send as null have defaults, so that a newer or older instance still works.
@@ -202,7 +203,12 @@ data class Tweet(
     /** When it appeared in the timeline. */
     val timelineTime: Long get() = retweetedAt ?: createdAt ?: 0
 
-    val url: String get() = "https://x.com/${author?.username?.ifEmpty { null } ?: "i"}/status/$id"
+    private val path get() = "${author?.username?.ifEmpty { null } ?: "i"}/status/$id"
+
+    val url: String get() = "https://x.com/$path"
+
+    /** Its page on a nitter instance. */
+    fun urlOn(instance: HttpUrl): String = instance.newBuilder().addPathSegments(path).build().toString()
 }
 
 @Serializable

@@ -116,7 +116,7 @@ fun TweetScreen(id: String) {
         actions = {
             conversation?.let {
                 ActionButton(Icons.Rounded.OpenInBrowser, stringResource(R.string.open_in_browser), {
-                    navigator.openInBrowser(it.tweet.url)
+                    navigator.openInBrowser(it.tweet.urlOn(session.instance))
                 })
             }
         },

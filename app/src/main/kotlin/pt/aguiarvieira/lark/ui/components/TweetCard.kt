@@ -44,8 +44,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import pt.aguiarvieira.lark.R
 import pt.aguiarvieira.lark.data.api.Card
@@ -111,6 +113,9 @@ private fun UnavailableTweet(tweet: Tweet) {
     )
 }
 
+/** Tighter than the default, so that long tweets and their empty lines fit on the screen. */
+private val TweetTextStyle = TextStyle(lineHeight = 21.sp, letterSpacing = 0.sp)
+
 @Composable
 private fun TweetContent(tweet: Tweet, focused: Boolean) {
     val typography = MaterialTheme.typography
@@ -124,7 +129,7 @@ private fun TweetContent(tweet: Tweet, focused: Boolean) {
         MutedText(stringResource(R.string.replying_to, tweet.replyTo.joinToString(" ") { "@$it" }))
     }
     if (tweet.text.isNotEmpty()) {
-        RichText(tweet.text, style = if (focused) typography.headlineSmall else typography.bodyLarge)
+        RichText(tweet.text, style = typography.bodyLarge.merge(TweetTextStyle))
     }
     MediaGrid(tweet.media)
     tweet.poll?.let { PollView(it) }
