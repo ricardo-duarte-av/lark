@@ -13,7 +13,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -56,9 +56,12 @@ class AppTest {
     private var password: String? = null
     private var link by mutableStateOf<String?>(null)
     private lateinit var container: AppContainer
+    private lateinit var pictures: List<ByteArray>
 
     @Before
     fun setUp() {
+        // the native graphics of Robolectric crash if the server's thread is the first to use them
+        pictures = List(6) { picture(hue = it * 60f) }
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = respond(request)
         }
@@ -78,7 +81,7 @@ class AppTest {
             return MockResponse.Builder().code(401).addHeader("WWW-Authenticate", "Basic realm=\"Private\"").build()
         }
         val body = when {
-            path.startsWith("/pic/") -> return MockResponse.Builder().body(Buffer().write(picture(path))).build()
+            path.startsWith("/pic/") -> return MockResponse.Builder().body(Buffer().write(pictures[(path.hashCode() and 0xFFFF) % pictures.size])).build()
             path.startsWith("/t.co/") ->
                 return MockResponse.Builder().code(303).addHeader("Location", "https://x.com/space").build()
             path == "/api/v1/timeline" || path.endsWith("/tweets") -> Fixtures.timeline
@@ -89,9 +92,9 @@ class AppTest {
         return MockResponse.Builder().code(if ("error" in body.take(10)) 404 else 200).body(body).build()
     }
 
-    private fun picture(name: String): ByteArray {
+    private fun picture(hue: Float): ByteArray {
         val bitmap = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(Color.HSVToColor(floatArrayOf((name.hashCode() and 0xFFFF) % 360f, 0.45f, 0.8f)))
+        bitmap.eraseColor(Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.8f)))
         val stream = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
         return stream.toByteArray()

@@ -109,18 +109,44 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  release:
-    name: Release
-    needs: build
+  # GitHub refuses to tag a commit once its workflows differ from those of the
+  # default branch, so this can't wait until the build is done
+  tag:
+    name: Tag
+    if: github.event_name == 'push' && github.ref_type == 'branch'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - name: Create tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          refs="repos/$GITHUB_REPOSITORY/git"
+          gh api "$refs/ref/tags/$TAG" --silent 2>/dev/null ||
+            gh api "$refs/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" --silent
+
+  release:
+    name: Release
+    needs: [tag, build]
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Remove the tag of a failed build
+        if: needs.build.result != 'success' && needs.tag.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/build-$GITHUB_RUN_NUMBER"
       - uses: actions/download-artifact@v8
+        if: needs.build.result == 'success'
         with:
           name: dist
           path: dist
       - name: Create release
+        if: needs.build.result == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -128,15 +154,16 @@ jobs:
         run: |
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             tag="$GITHUB_REF_NAME"
-            args=(--verify-tag --generate-notes --latest)
+            args=(--generate-notes --latest)
           else
             tag="build-$GITHUB_RUN_NUMBER"
-            args=(--target "$GITHUB_SHA" --prerelease --notes "Automated build of $GITHUB_REF_NAME at $GITHUB_SHA.")
+            args=(--prerelease --notes "Automated build of $GITHUB_REF_NAME at $GITHUB_SHA.")
           fi
+          gzip -9 dist/mapping.txt
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
           else
-            gh release create "$tag" dist/* --title "Lark $VERSION" "${args[@]}"
+            gh release create "$tag" dist/* --verify-tag --title "Lark $VERSION" "${args[@]}"
           fi
 
   play:
