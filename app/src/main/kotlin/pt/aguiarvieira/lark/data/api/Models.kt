@@ -203,12 +203,11 @@ data class Tweet(
     /** When it appeared in the timeline. */
     val timelineTime: Long get() = retweetedAt ?: createdAt ?: 0
 
-    private val path get() = "${author?.username?.ifEmpty { null } ?: "i"}/status/$id"
-
-    val url: String get() = "https://x.com/$path"
-
     /** Its page on a nitter instance. */
-    fun urlOn(instance: HttpUrl): String = instance.newBuilder().addPathSegments(path).build().toString()
+    fun urlOn(instance: HttpUrl): String {
+        val username = author?.username?.ifEmpty { null } ?: "i"
+        return instance.newBuilder().addPathSegments("$username/status/$id").build().toString()
+    }
 }
 
 @Serializable

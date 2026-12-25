@@ -89,6 +89,7 @@ import pt.aguiarvieira.lark.ui.valueOrNull
 fun ProfileScreen(route: Route.Profile) {
     val context = LocalContext.current
     val api = LocalContainer.current.api
+    val instance = LocalSession.current.instance
     val model = rememberItem("user") { api.user(route.username) }
     val state by model.state.collectAsStateWithLifecycle()
     val user = state.valueOrNull
@@ -101,7 +102,7 @@ fun ProfileScreen(route: Route.Profile) {
             if (user != null) {
                 ActionButton(Icons.Rounded.Info, stringResource(R.string.about_account), { showAbout = true })
                 ActionButton(Icons.Rounded.Share, stringResource(R.string.share), {
-                    context.shareText("https://x.com/${user.username}")
+                    context.shareText(instance.newBuilder().addPathSegment(user.username).build().toString())
                 })
             }
         },

@@ -229,6 +229,7 @@ private fun TweetActions(tweet: Tweet) {
     val context = LocalContext.current
     val bookmarks = LocalBookmarks.current
     val bookmarked = tweet in bookmarks
+    val link = tweet.urlOn(LocalSession.current.instance)
     // lines up the last icon, rather than its button, with the content above
     Row(Modifier.offset(x = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         StatsRow(tweet.stats, Modifier.weight(1f).offset(x = (-12).dp))
@@ -243,7 +244,7 @@ private fun TweetActions(tweet: Tweet) {
                 modifier = Modifier.size(20.dp),
             )
         }
-        IconButton(onClick = { context.shareText(tweet.url) }, shapes = IconButtonDefaults.shapes()) {
+        IconButton(onClick = { context.shareText(link) }, shapes = IconButtonDefaults.shapes()) {
             Icon(
                 Icons.Rounded.Share,
                 contentDescription = stringResource(R.string.share),

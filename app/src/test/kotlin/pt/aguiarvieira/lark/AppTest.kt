@@ -1,5 +1,6 @@
 package pt.aguiarvieira.lark
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -30,6 +32,7 @@ import okhttp3.Credentials
 import okhttp3.HttpUrl
 import okio.Buffer
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -221,6 +224,26 @@ class AppTest {
         link = "https://x.com/search?q=nim&f=live"
         waitForText("People")
         waitFor("search request") { "/api/v1/search/tweets" in requests }
+    }
+
+    @Test
+    fun `tweets and people are shared as links to the instance`() {
+        launch()
+        waitForText("Hello @someone!")
+        assertEquals(server.url("/space/status/").toString(), share().substringBeforeLast('/') + "/")
+
+        compose.onAllNodes(hasContentDescription("Space")).onFirst().performClick()
+        waitForText("Exploring the universe")
+        assertEquals(server.url("/space").toString(), share())
+    }
+
+    /** Presses the first share button, and returns what would be sent. */
+    private fun share(): String {
+        compose.onAllNodes(hasContentDescription("Share")).onFirst().performClick()
+        settle()
+        val chooser = checkNotNull(shadowOf(compose.activity).nextStartedActivity)
+        val intent = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
+        return checkNotNull(intent?.getStringExtra(Intent.EXTRA_TEXT))
     }
 
     @Test
