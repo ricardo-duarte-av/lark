@@ -22,7 +22,11 @@ val keystore = providers.environmentVariable("SIGNING_KEYSTORE_FILE").orNull?.ta
 
 android {
     namespace = "pt.aguiarvieira.lark"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "pt.aguiarvieira.lark"

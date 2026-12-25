@@ -16,11 +16,11 @@ plugins {
 }
 
 // The detekt Gradle plugin doesn't support AGP 9, so the CLI is used directly
-val detektClasspath: Configuration by configurations.creating
+val detektClasspath = configurations.create("detektClasspath")
 
 dependencies {
-    detektClasspath(libs.detekt.cli)
-    detektClasspath(libs.detekt.formatting)
+    detektClasspath.name(libs.detekt.cli)
+    detektClasspath.name(libs.detekt.formatting)
 }
 
 val detektReport = layout.buildDirectory.file("reports/detekt/detekt.html")

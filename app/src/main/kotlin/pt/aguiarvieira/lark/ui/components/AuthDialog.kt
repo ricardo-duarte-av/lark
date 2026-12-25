@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,7 +31,6 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.lark.R
 import pt.aguiarvieira.lark.data.api.AuthChallenge
@@ -41,9 +41,9 @@ import pt.aguiarvieira.lark.data.api.Credentials
 fun AuthDialog(challenge: AuthChallenge, onSubmit: (Credentials) -> Unit, onDismiss: () -> Unit) {
     var username by rememberSaveable { mutableStateOf("") }
     // not saveable, it shouldn't be written anywhere unencrypted
-    var password by remember { mutableStateOf("") }
-    val complete = username.isNotEmpty() && password.isNotEmpty()
-    val submit = { if (complete) onSubmit(Credentials(username, password)) }
+    val password = remember { TextFieldState() }
+    val complete = username.isNotEmpty() && password.text.isNotEmpty()
+    val submit = { if (complete) onSubmit(Credentials(username, password.text.toString())) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -64,19 +64,16 @@ fun AuthDialog(challenge: AuthChallenge, onSubmit: (Credentials) -> Unit, onDism
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next),
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
+                OutlinedSecureTextField(
+                    state = password,
                     modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
                     label = { Text(stringResource(R.string.password)) },
-                    singleLine = true,
                     isError = challenge.rejected,
-                    visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done,
                     ),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    onKeyboardAction = { submit() },
                 )
             }
         },
