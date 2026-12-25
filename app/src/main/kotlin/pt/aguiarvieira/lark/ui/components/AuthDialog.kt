@@ -55,26 +55,7 @@ fun AuthDialog(challenge: AuthChallenge, onSubmit: (Credentials) -> Unit, onDism
                 if (!challenge.realm.isNullOrBlank()) Text(stringResource(R.string.auth_realm, challenge.realm))
                 if (!challenge.instance.isHttps) ErrorText(stringResource(R.string.auth_insecure))
                 if (challenge.rejected) ErrorText(stringResource(R.string.auth_rejected))
-                OutlinedTextField(
-                    value = username,
-                    // it separates the username from the password, so it can't be part of it
-                    onValueChange = { username = it.replace(":", "") },
-                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
-                    label = { Text(stringResource(R.string.username)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next),
-                )
-                OutlinedSecureTextField(
-                    state = password,
-                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
-                    label = { Text(stringResource(R.string.password)) },
-                    isError = challenge.rejected,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
-                    ),
-                    onKeyboardAction = { submit() },
-                )
+                CredentialFields(username, { username = it }, password, challenge.rejected, submit)
             }
         },
         confirmButton = {
@@ -83,6 +64,33 @@ fun AuthDialog(challenge: AuthChallenge, onSubmit: (Credentials) -> Unit, onDism
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+fun CredentialFields(
+    username: String,
+    onUsernameChange: (String) -> Unit,
+    password: TextFieldState,
+    rejected: Boolean,
+    onDone: () -> Unit,
+) {
+    OutlinedTextField(
+        value = username,
+        // it separates the username from the password, so it can't be part of it
+        onValueChange = { onUsernameChange(it.replace(":", "")) },
+        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
+        label = { Text(stringResource(R.string.username)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next),
+    )
+    OutlinedSecureTextField(
+        state = password,
+        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
+        label = { Text(stringResource(R.string.password)) },
+        isError = rejected,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        onKeyboardAction = { onDone() },
     )
 }
 

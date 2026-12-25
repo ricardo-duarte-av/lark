@@ -8,11 +8,8 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -22,18 +19,12 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,28 +36,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import okhttp3.HttpUrl
 import pt.aguiarvieira.lark.BuildConfig
 import pt.aguiarvieira.lark.R
 import pt.aguiarvieira.lark.data.AppContainer
-import pt.aguiarvieira.lark.data.api.ApiException
-import pt.aguiarvieira.lark.data.api.DefaultInstance
-import pt.aguiarvieira.lark.data.api.InstanceUrl
-import pt.aguiarvieira.lark.data.api.LarkApi
 import pt.aguiarvieira.lark.data.store.ThemeMode
 import pt.aguiarvieira.lark.ui.LocalContainer
 import pt.aguiarvieira.lark.ui.LocalNavigator
 import pt.aguiarvieira.lark.ui.LocalSession
 import pt.aguiarvieira.lark.ui.components.ConnectedButtons
-import pt.aguiarvieira.lark.ui.components.ErrorText
 import pt.aguiarvieira.lark.ui.components.LarkScaffold
-import pt.aguiarvieira.lark.ui.components.errorText
 import pt.aguiarvieira.lark.ui.components.withMargins
 import pt.aguiarvieira.lark.ui.theme.groupColors
 import pt.aguiarvieira.lark.data.store.Settings as LarkSettings
@@ -166,77 +148,6 @@ private fun InstanceItems(container: AppContainer) {
         )
     }
     if (editing) InstanceDialog(container, session.instance) { editing = false }
-}
-
-@Composable
-private fun InstanceDialog(container: AppContainer, current: HttpUrl, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var text by rememberSaveable { mutableStateOf(current.toString()) }
-    var checking by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<ApiException?>(null) }
-    val url = InstanceUrl.parse(text)
-
-    fun save() {
-        if (url == null || checking) return
-        checking = true
-        error = null
-        scope.launch {
-            error = checkInstance(container, url)
-            checking = false
-            if (error == null) {
-                container.settingsStore.update { it.copy(instance = url.toString()) }
-                onDismiss()
-            }
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.Dns, contentDescription = null) },
-        title = { Text(stringResource(R.string.settings_instance)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = {
-                        text = it
-                        error = null
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.settings_instance_url)) },
-                    singleLine = true,
-                    isError = url == null || error != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { save() }),
-                )
-                when {
-                    url == null -> ErrorText(stringResource(R.string.settings_instance_invalid))
-                    !url.isHttps -> ErrorText(stringResource(R.string.settings_instance_insecure))
-                }
-                error?.let { ErrorText(errorText(it)) }
-                TextButton(onClick = { text = DefaultInstance }) {
-                    Text(stringResource(R.string.settings_instance_reset))
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = ::save, shapes = ButtonDefaults.shapes(), enabled = url != null && !checking) {
-                if (checking) LoadingIndicator() else Text(stringResource(R.string.settings_save))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-/** Returns what's wrong with an instance, if anything. */
-private suspend fun checkInstance(container: AppContainer, url: HttpUrl): ApiException? = try {
-    LarkApi(container.httpClient) { url }.instance()
-    null
-} catch (_: ApiException.AuthRequired) {
-    // it can only be checked after logging in, which is asked for once it's in use
-    null
-} catch (e: ApiException) {
-    e
 }
 
 @Composable

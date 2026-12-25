@@ -163,7 +163,11 @@
     <string name="settings_instance_invalid">That isn\'t a valid address</string>
     <string name="settings_instance_insecure">Without https, others on the network can see what you read.</string>
     <string name="settings_instance_reset">Use default</string>
-    <string name="settings_save">Save</string>
+    <string name="settings_instance_requirement">Regular nitter instances won\'t work. Lark needs a version of nitter with an API for apps.</string>
+    <string name="settings_instance_learn_more">Get that version</string>
+    <string name="settings_instance_testing">Testing whether Lark can use it…</string>
+    <string name="settings_instance_incompatible">Lark can\'t use this address. It doesn\'t have the API Lark needs, or only a part of it. It might be a regular nitter instance.</string>
+    <string name="settings_save">Test and save</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_signed_in_as">Signed in as %1$s</string>
     <string name="settings_appearance">Appearance</string>

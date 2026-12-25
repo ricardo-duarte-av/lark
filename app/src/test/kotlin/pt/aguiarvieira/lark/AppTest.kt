@@ -249,6 +249,19 @@ class AppTest {
     }
 
     @Test
+    fun `instances are tested before they are saved`() {
+        launch(follow = false)
+        waitForText("Your feed starts here")
+        click("Settings")
+        waitForText("Open Twitter links in Lark")
+        click(server.url("/").toString().trimEnd('/'))
+        waitForText("Regular nitter instances won't work")
+        // the one of this test only has a part of the API
+        click("Test and save")
+        waitForText("Lark can't use this address")
+    }
+
+    @Test
     fun `a protected instance asks for a login`() {
         password = Credentials.basic("ana", "secret")
         launch()
