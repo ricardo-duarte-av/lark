@@ -237,9 +237,11 @@ class AppTest {
         assertEquals(server.url("/space").toString(), share())
     }
 
-    /** Presses the first share button, and returns what would be sent. */
+    /** Presses the topmost share button, and returns what would be sent. */
     private fun share(): String {
-        compose.onAllNodes(hasContentDescription("Share")).onFirst().performClick()
+        val buttons = compose.onAllNodes(hasContentDescription("Share"))
+        val heights = buttons.fetchSemanticsNodes().map { it.positionInRoot.y }
+        buttons[heights.indexOf(heights.min())].performClick()
         settle()
         val chooser = checkNotNull(shadowOf(compose.activity).nextStartedActivity)
         val intent = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
