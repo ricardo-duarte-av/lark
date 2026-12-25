@@ -1,5 +1,6 @@
 package pt.aguiarvieira.lark.links
 
+import androidx.annotation.Keep
 import kotlinx.serialization.Serializable
 
 /** The screens of the app. */
@@ -44,7 +45,9 @@ sealed interface Route {
 }
 
 @Serializable
+@Keep
 enum class SearchKind { TOP, LATEST, MEDIA, USERS, LISTS }
 
 @Serializable
+@Keep
 enum class UsersKind { FOLLOWERS, FOLLOWING, LIST_MEMBERS, COMMUNITY_MEMBERS }
