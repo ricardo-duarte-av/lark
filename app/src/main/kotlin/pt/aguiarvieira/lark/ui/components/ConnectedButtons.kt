@@ -40,7 +40,7 @@ fun <T> ConnectedButtons(
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
                 // the default one is hard to see on cards
-                colors = ToggleButtonDefaults.toggleButtonColors(
+                colors = ToggleButtonDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ),
             ) {
