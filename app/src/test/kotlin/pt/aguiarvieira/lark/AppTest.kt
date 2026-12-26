@@ -1,14 +1,13 @@
 package pt.aguiarvieira.lark
 
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Looper
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.captureToImage
@@ -20,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -33,6 +33,8 @@ import okhttp3.HttpUrl
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -62,7 +64,6 @@ class AppTest {
     private val server = MockWebServer()
     private val requests = CopyOnWriteArrayList<String>()
     private var password: String? = null
-    private var link by mutableStateOf<String?>(null)
     private lateinit var container: AppContainer
     private lateinit var pictures: List<ByteArray>
 
@@ -128,12 +129,12 @@ class AppTest {
         return stream.toByteArray()
     }
 
-    private fun launch(follow: Boolean = true) {
+    private fun launch(follow: Boolean = true, link: String? = null) {
         runBlocking {
             container.settingsStore.update { it.copy(instance = server.url("/").toString(), dynamicColor = false) }
             if (follow) container.libraryStore.toggleFollow(Author("1", "space", "Space"))
         }
-        compose.setContent { LarkApp(container, link, onLinkHandled = { link = null }) }
+        compose.setContent { LarkApp(container, onExit = compose.activity::finish, link = link) }
     }
 
     private fun settle(frames: Int = 40) = repeat(frames) {
@@ -206,24 +207,67 @@ class AppTest {
         waitForText("Your feed starts here")
     }
 
+    private fun pressBack() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        settle()
+    }
+
     @Test
-    fun `links open their screen`() {
-        launch(follow = false)
-        waitForText("Your feed starts here")
-
-        link = "https://x.com/space/status/2136484613333627248?s=46"
+    fun `going back from a link leaves the app`() {
+        launch(link = "https://x.com/space/status/2136484613333627248?s=46")
         waitForText("Most liked")
-
-        // short links lead somewhere else
-        link = "https://t.co/abc"
+        compose.onAllNodes(hasContentDescription("Space")).onFirst().performClick()
         waitForText("Exploring the universe")
 
-        link = "https://x.com/settings/account"
-        waitForText("Lark can't show this page")
+        pressBack()
+        waitForText("Most liked")
+        assertFalse(compose.activity.isFinishing)
+        pressBack()
+        assertTrue(compose.activity.isFinishing)
+    }
 
-        link = "https://x.com/search?q=nim&f=live"
-        waitForText("People")
+    @Test
+    fun `the back button leaves the app too`() {
+        launch(link = "https://x.com/settings/account")
+        waitForText("Lark can't show this page")
+        compose.onAllNodes(hasContentDescription("Back")).onFirst().performClick()
+        settle()
+        assertTrue(compose.activity.isFinishing)
+    }
+
+    @Test
+    fun `short links are replaced by where they lead`() {
+        launch(link = "https://t.co/abc")
+        waitForText("Exploring the universe")
+        assertFalse(compose.activity.isFinishing)
+        pressBack()
+        assertTrue(compose.activity.isFinishing)
+    }
+
+    @Test
+    fun `links to a search keep what is searched for`() {
+        launch(link = "https://x.com/search?q=%23nim&f=live")
+        waitForText("#nim")
         waitFor("search request") { "/api/v1/search/tweets" in requests }
+    }
+
+    @Test
+    fun `texts without a link lead back right away`() {
+        launch(link = "")
+        waitFor("exit") { compose.activity.isFinishing }
+    }
+
+    @Test
+    fun `links from other apps get a task of their own`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val view = Intent(Intent.ACTION_VIEW, "https://x.com/space".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain")
+        for (intent in listOf(view, share)) {
+            val activity = context.packageManager.queryIntentActivities(intent.setPackage(context.packageName), 0)
+                .single().activityInfo
+            assertEquals(LinkActivity::class.java.name, activity.name)
+            assertEquals(ActivityInfo.DOCUMENT_LAUNCH_ALWAYS, activity.documentLaunchMode)
+        }
     }
 
     @Test

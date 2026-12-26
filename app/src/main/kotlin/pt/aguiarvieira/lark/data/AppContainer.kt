@@ -45,6 +45,9 @@ class AppContainer(
     val settings: StateFlow<Settings?> = settingsStore.settings.stateIn(scope, SharingStarted.Eagerly, null)
     val library: StateFlow<Library?> = libraryStore.library.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** Whether there is anything to show yet. */
+    val isLoaded get() = settings.value != null && library.value != null
+
     val authGate = AuthGate(credentials)
 
     val httpClient: OkHttpClient = OkHttpClient.Builder()

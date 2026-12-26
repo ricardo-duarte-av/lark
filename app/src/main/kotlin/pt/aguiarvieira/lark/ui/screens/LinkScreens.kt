@@ -33,8 +33,7 @@ fun ResolveScreen(path: String) {
 
     LaunchedEffect(state) {
         val target = (state as? Loaded.Success)?.value ?: return@LaunchedEffect
-        navigator.back()
-        navigator.openUrl(target)
+        navigator.replaceWithUrl(target)
     }
     LarkScaffold(title = "") { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)

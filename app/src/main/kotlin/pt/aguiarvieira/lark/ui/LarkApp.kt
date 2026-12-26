@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -77,9 +78,12 @@ import pt.aguiarvieira.lark.ui.screens.UsersScreen
 import pt.aguiarvieira.lark.ui.screens.ViewerScreen
 import pt.aguiarvieira.lark.ui.theme.LarkTheme
 
-/** @param link one the app was asked to open, empty if there was none in what it was given */
+/**
+ * @param onExit called to go back from the first screen
+ * @param link one to start with instead of the home screen, empty if there was none in what the app was given
+ */
 @Composable
-fun LarkApp(container: AppContainer, link: String?, onLinkHandled: () -> Unit) {
+fun LarkApp(container: AppContainer, onExit: () -> Unit, link: String? = null) {
     val settings = container.settings.collectAsStateWithLifecycle().value ?: return
     val library = container.library.collectAsStateWithLifecycle().value ?: return
     val revision by container.authGate.revision.collectAsStateWithLifecycle()
@@ -89,8 +93,18 @@ fun LarkApp(container: AppContainer, link: String?, onLinkHandled: () -> Unit) {
     val scope = rememberCoroutineScope()
     val controller = rememberNavController()
     val session = remember(settings.instance, revision) { Session(settings.instanceUrl, revision) }
+    val currentOnExit by rememberUpdatedState(onExit)
     val navigator = remember(controller, context, session.instance) {
-        AppNavigator(controller, context, session.instance)
+        AppNavigator(controller, context, session.instance) { currentOnExit() }
+    }
+    // stays the same if the instance is changed later on
+    val start = remember(link) { if (link == null) Route.Home else TwitterLinks.parse(link, session.instance) }
+    if (start == null) {
+        LaunchedEffect(Unit) {
+            Toast.makeText(context, R.string.no_link, Toast.LENGTH_SHORT).show()
+            currentOnExit()
+        }
+        return
     }
     val bookmarks = remember(library) {
         Bookmarks(library) { tweet -> scope.launch { container.libraryStore.toggleBookmark(tweet) } }
@@ -103,7 +117,7 @@ fun LarkApp(container: AppContainer, link: String?, onLinkHandled: () -> Unit) {
             LocalSession provides session,
             LocalBookmarks provides bookmarks,
         ) {
-            AppFrame(controller, navigator)
+            AppFrame(controller, navigator, start)
             challenge?.let {
                 AuthDialog(
                     challenge = it,
@@ -113,24 +127,16 @@ fun LarkApp(container: AppContainer, link: String?, onLinkHandled: () -> Unit) {
             }
         }
     }
-
-    LaunchedEffect(link, navigator) {
-        if (link == null) return@LaunchedEffect
-        val route = TwitterLinks.parse(link, session.instance)
-        if (route == null) {
-            Toast.makeText(context, R.string.no_link, Toast.LENGTH_SHORT).show()
-        } else {
-            navigator.open(route)
-        }
-        onLinkHandled()
-    }
 }
 
 private class AppNavigator(
     private val controller: NavController,
     private val context: Context,
     private val instance: HttpUrl,
+    private val onExit: () -> Unit,
 ) : Navigator {
+    private val isFirstScreen get() = controller.previousBackStackEntry == null
+
     override fun open(route: Route) {
         if (route == Route.Home) openTab(route) else controller.navigate(route)
     }
@@ -148,10 +154,22 @@ private class AppNavigator(
         }
     }
 
+    override fun replaceWithUrl(url: String) {
+        val route = TwitterLinks.parse(url, instance)
+        val current = controller.currentDestination
+        if (route != null && current != null && isFirstScreen) {
+            // going back would leave the app
+            controller.navigate(route) { popUpTo(current.id) { inclusive = true } }
+        } else {
+            back()
+            openUrl(url)
+        }
+    }
+
     override fun openInBrowser(url: String) = context.openBrowser(url)
 
     override fun back() {
-        controller.popBackStack()
+        if (isFirstScreen) onExit() else controller.popBackStack()
     }
 }
 
@@ -166,7 +184,7 @@ private enum class Tab(val route: Route, val label: Int, val icon: ImageVector, 
 }
 
 @Composable
-private fun AppFrame(controller: NavHostController, navigator: AppNavigator) {
+private fun AppFrame(controller: NavHostController, navigator: AppNavigator, start: Route) {
     val entry by controller.currentBackStackEntryAsState()
     val current = Tab.entries.firstOrNull { it.isSelected(entry?.destination) }
     val wide = isWideWindow()
@@ -203,7 +221,7 @@ private fun AppFrame(controller: NavHostController, navigator: AppNavigator) {
             },
             contentWindowInsets = WindowInsets(0),
         ) { padding ->
-            Screens(controller, Modifier.padding(padding).consumeWindowInsets(padding))
+            Screens(controller, start, Modifier.padding(padding).consumeWindowInsets(padding))
         }
     }
 }
@@ -215,11 +233,11 @@ private fun TabIcon(tab: Tab, selected: Boolean) {
 }
 
 @Composable
-private fun Screens(controller: NavHostController, modifier: Modifier = Modifier) {
+private fun Screens(controller: NavHostController, start: Route, modifier: Modifier = Modifier) {
     val motion = MaterialTheme.motionScheme
     NavHost(
         navController = controller,
-        startDestination = Route.Home,
+        startDestination = start,
         modifier = modifier,
         enterTransition = {
             fadeIn(motion.defaultEffectsSpec()) + slideInHorizontally(motion.defaultSpatialSpec()) { it / 6 }

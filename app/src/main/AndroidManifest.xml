@@ -36,6 +36,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- Every link gets its own task, so going back from it leads to the app it came from -->
+        <activity
+            android:name=".LinkActivity"
+            android:autoRemoveFromRecents="true"
+            android:documentLaunchMode="always"
+            android:exported="true"
+            android:theme="@style/Theme.Lark.Starting"
+            android:windowSoftInputMode="adjustResize">
 
             <!-- These can't be verified, users enable them in the system settings -->
             <intent-filter android:autoVerify="false">

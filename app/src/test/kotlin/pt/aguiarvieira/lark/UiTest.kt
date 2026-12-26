@@ -52,6 +52,7 @@ class UiTest {
         }
 
         override fun openUrl(url: String) = Unit
+        override fun replaceWithUrl(url: String) = Unit
         override fun openInBrowser(url: String) = Unit
         override fun back() = Unit
     }

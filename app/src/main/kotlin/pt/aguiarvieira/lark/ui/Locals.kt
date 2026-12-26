@@ -17,6 +17,9 @@ interface Navigator {
     /** Opens links to Twitter in the app, and others in the browser. */
     fun openUrl(url: String)
 
+    /** Like [openUrl], but going back from there skips the current screen. */
+    fun replaceWithUrl(url: String)
+
     fun openInBrowser(url: String)
 
     fun back()
