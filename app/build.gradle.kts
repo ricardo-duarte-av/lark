@@ -76,6 +76,15 @@ android {
             val packages = listOf("lang", "util", "io", "net", "security", "text").map { "java.base/java.$it" } +
                 listOf("java.base/jdk.internal.access", "java.desktop/java.awt.font")
             test.jvmArgs(packages.map { "--add-opens=$it=ALL-UNNAMED" })
+            // -Pscreenshots runs the tests that take pictures for the screenshots workflow, and only those
+            if (providers.gradleProperty("screenshots").isPresent) {
+                val pictures = layout.buildDirectory.dir("screenshots")
+                test.filter.includeTestsMatching("*Screenshots")
+                test.outputs.dir(pictures)
+                test.doFirst { pictures.get().asFile.deleteRecursively() }
+            } else {
+                test.filter.excludeTestsMatching("*Screenshots")
+            }
         }
     }
 
